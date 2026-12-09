@@ -5,8 +5,8 @@ zabbix_export:
       name: NVR
   templates:
     - uuid: 4f0220500f18409b974b83dfe8bbd052
-      template: 'Hikvision By SNMP and API V2'
-      name: 'Hikvision By SNMP and API V2'
+      template: 'Hikvision By SNMP and API V3'
+      name: 'Hikvision By SNMP and API V3'
       description: 'Мониторинг регистраторов Hikvision, состояния регов, камер, дисков, а так же получение данных о самом регистраторе.'
       templates:
         - name: 'Template Module ICMP Ping'
@@ -28,10 +28,15 @@ zabbix_export:
               parameters:
                 - 'return value.replace(/\s*xmlns="[^"]*"/g, "");'
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/InputProxy/channels/status'
+          tags:
+            - tag: component
+              value: raw
         - uuid: db9961eaa23946729f2a8b47bfb9bafa
           name: 'Hikvision HDD Raw Data'
           type: HTTP_AGENT
           key: Hik.Get.Storage
+          delay: 1h
+          history: 1d
           value_type: TEXT
           authtype: DIGEST
           username: '{$HIKVISION.API.USER}'
@@ -50,96 +55,9 @@ zabbix_export:
                   return JSON.stringify(obj);
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/Storage/hdd'
           tags:
-            - tag: Application
-              value: Storage
-        - uuid: 727b423875b94cb1b8535147220464bf
-          name: 'CPU Frequency'
-          type: SNMP_AGENT
-          snmp_oid: 1.3.6.1.4.1.50001.1.201.0
-          key: hikCPUFreq
-          delay: 5m
-          units: Hz
-          preprocessing:
-            - type: STR_REPLACE
-              parameters:
-                - MHZ
-                - ''
-            - type: MULTIPLIER
-              parameters:
-                - '1000000'
-          tags:
-            - tag: Application
-              value: Health
-        - uuid: 62f8038ed8d947d7b680c7a8a90d5b10
-          name: 'Status NVR'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.230.0
-          key: hikDeviceStatus
-          tags:
-            - tag: Application
-              value: Status
-          triggers:
-            - uuid: 0427c35827524584b385f0629b2d3fee
-              expression: 'last(/Hikvision By SNMP and API V2/hikDeviceStatus)<>1'
-              name: 'Device Status is NOT Healthy'
-              priority: AVERAGE
-        - uuid: be759977bff946c9ab8ae9b15fcaba1c
-          name: 'Total number of disks'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.240.0
-          key: hikDiskNum
-          delay: 1h
-          description: 'Количество дисков подключенных к регистратору'
-          tags:
-            - tag: Application
-              value: Storage
-        - uuid: 1d753d84a6464edcbd4b550f81b85291
-          name: 'Hikvision Serial'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.3.0
-          key: hikEntityIndex
-          delay: 1d
-          value_type: TEXT
-          inventory_link: SERIALNO_A
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: cec87fa1b7614f2a8532256f9f918569
-          name: 'Hikvision Model NVR'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.101.0
-          key: hikEntitySubType
-          delay: 1d
-          value_type: TEXT
-          status: DISABLED
-          inventory_link: TYPE_FULL
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: fd87bc3d667c45faa7836a479999cf42
-          name: 'Hikvision Type NVR/DVR'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.100.0
-          key: hikEntityType
-          delay: 1d
-          value_type: TEXT
-          status: DISABLED
-          inventory_link: TYPE
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: d1a0884c7d934ae0af46516c32cf1484
-          name: 'Hikvision IP NVR'
-          type: SNMP_AGENT
-          snmp_oid: .1.3.6.1.4.1.50001.1.1.0
-          key: hikIp
-          delay: 1d
-          value_type: TEXT
-          inventory_link: OOB_IP
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: 9674ec4a7e4e43aa97686257cc48f273
+            - tag: component
+              value: raw
+        - uuid: fa5731fd00634fff9bc30188cad30430
           name: 'Total RAM'
           type: SNMP_AGENT
           snmp_oid: 1.3.6.1.4.1.50001.1.220.0
@@ -149,23 +67,17 @@ zabbix_export:
             - type: MULTIPLIER
               parameters:
                 - '1000000'
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
           tags:
-            - tag: Application
-              value: Health
-        - uuid: 9e55cac9eeb449bb9230b1d1e364ef4e
-          name: 'Memory Usage'
-          type: SNMP_AGENT
-          snmp_oid: 1.3.6.1.4.1.50001.1.221.0
-          key: hikMemoryUsage
-          units: '%'
-          tags:
-            - tag: Application
-              value: Health
+            - tag: Hardware
+              value: memory
         - uuid: a96eac12e5f046eba1255f97ab9634e4
           name: 'Hikvision: Get channels raw'
           type: HTTP_AGENT
           key: hikvision.channels.raw
-          delay: 30s
+          delay: 1d
           history: '0'
           value_type: TEXT
           authtype: DIGEST
@@ -176,159 +88,621 @@ zabbix_export:
               parameters:
                 - 'return value.replace(/\s*xmlns="[^"]*"/g, '''');'
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/InputProxy/channels'
-        - uuid: 86173c63045d469fa6ada0a8d8a9298d
-          name: 'Hikvision: Firmware version'
-          type: DEPENDENT
-          key: hikvision.device.firmware
-          value_type: TEXT
-          description: Character
-          inventory_link: SOFTWARE
-          preprocessing:
-            - type: XMLPATH
-              parameters:
-                - /DeviceInfo/firmwareVersion
-            - type: DISCARD_UNCHANGED_HEARTBEAT
-              parameters:
-                - 24h
-          master_item:
-            key: hikvision.deviceinfo.raw
           tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: 823f4e1f37b94cab8399eb9521eae450
-          name: 'Hikvision: MacAddress'
-          type: DEPENDENT
-          key: hikvision.device.mac.address
-          value_type: TEXT
-          description: Character
-          inventory_link: MACADDRESS_A
-          preprocessing:
-            - type: XMLPATH
-              parameters:
-                - /DeviceInfo/macAddress
-            - type: DISCARD_UNCHANGED_HEARTBEAT
-              parameters:
-                - 24h
-          master_item:
-            key: hikvision.deviceinfo.raw
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: dfa20d3bd6994d1694deaaad8fa1ba6b
-          name: 'Hikvision: Model'
-          type: DEPENDENT
-          key: hikvision.device.model
-          value_type: TEXT
-          description: Character
-          preprocessing:
-            - type: XMLPATH
-              parameters:
-                - /DeviceInfo/model
-            - type: DISCARD_UNCHANGED_HEARTBEAT
-              parameters:
-                - 24h
-          master_item:
-            key: hikvision.deviceinfo.raw
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: 774e1ea3795a43298c09fb27f7d4e679
-          name: 'Hikvision: Device name'
-          type: DEPENDENT
-          key: hikvision.device.name
-          value_type: TEXT
-          inventory_link: NAME
-          preprocessing:
-            - type: XMLPATH
-              parameters:
-                - /DeviceInfo/deviceName
-            - type: DISCARD_UNCHANGED_HEARTBEAT
-              parameters:
-                - 24h
-          master_item:
-            key: hikvision.deviceinfo.raw
-          tags:
-            - tag: Application
-              value: 'device info'
-        - uuid: ae782697be014787a098b6351a928ec6
-          name: 'Hikvision: Serial number'
-          type: DEPENDENT
-          key: hikvision.device.serial
-          value_type: TEXT
-          status: DISABLED
-          inventory_link: SERIALNO_B
-          preprocessing:
-            - type: XMLPATH
-              parameters:
-                - /DeviceInfo/serialNumber
-            - type: DISCARD_UNCHANGED_HEARTBEAT
-              parameters:
-                - 24h
-          master_item:
-            key: hikvision.deviceinfo.raw
-          tags:
-            - tag: Application
-              value: 'device info'
+            - tag: component
+              value: raw
         - uuid: a84287fd2a7742aa9b0a9d5d963069fd
           name: 'Hikvision: Get device info raw'
           type: HTTP_AGENT
           key: hikvision.deviceinfo.raw
-          delay: 1h
-          history: '0'
+          history: 1d
           value_type: TEXT
           authtype: DIGEST
           username: '{$HIKVISION.API.USER}'
           password: '{$HIKVISION.API.PASSWORD}'
+          description: 'Used to get the device information'
           preprocessing:
-            - type: JAVASCRIPT
+            - type: CHECK_NOT_SUPPORTED
               parameters:
-                - 'return value.replace(/\s*xmlns="[^"]*"/g, '''');'
+                - '-1'
+              error_handler: CUSTOM_VALUE
+            - type: XML_TO_JSON
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '{"html":{"head":{"title":"Connection error"}}}'
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/System/deviceInfo'
           tags:
-            - tag: Application
-              value: 'device info'
+            - tag: component
+              value: raw
         - uuid: 34e531bffc2749c8a9e0ae1191e2abf7
           name: 'Hikvision: Get record tracks raw'
           type: HTTP_AGENT
           key: hikvision.record.tracks.raw
+          delay: 1d
           history: 1d
           value_type: TEXT
           authtype: DIGEST
           username: '{$HIKVISION.API.USER}'
           password: '{$HIKVISION.API.PASSWORD}'
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/record/tracks'
+          tags:
+            - tag: component
+              value: raw
         - uuid: 67060b7f4a5943678f2f3f9c93c1cd10
           name: 'Hikvision: Get streaming channels raw'
           type: HTTP_AGENT
           key: hikvision.streaming.raw
-          delay: 5m
+          delay: 1d
           history: 1d
           value_type: TEXT
           authtype: DIGEST
           username: '{$HIKVISION.API.USER}'
           password: '{$HIKVISION.API.PASSWORD}'
           url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/Streaming/channels'
-        - uuid: 119256f4f7f343bb8823492ddea6d658
-          name: Uptime
-          type: SNMP_AGENT
-          snmp_oid: 1.3.6.1.2.1.1.3.0
-          key: sysUpTime
-          delay: 5m
-          history: 7d
-          units: uptime
-          preprocessing:
-            - type: MULTIPLIER
-              parameters:
-                - '0.01'
           tags:
-            - tag: Application
-              value: Status
+            - tag: component
+              value: raw
+        - uuid: 3be448f6e9b84259a19aa6d199425536
+          name: 'Boot loader released date'
+          type: DEPENDENT
+          key: hikvision_cam.boot_released_date
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.bootReleasedDate
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 160d7fabefc0405d9f45e7641d4ff840
+          name: 'Boot loader version'
+          type: DEPENDENT
+          key: hikvision_cam.boot_version
+          value_type: TEXT
+          inventory_link: SOFTWARE_APP_E
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.bootVersion
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 87fc76b5cbf04685847a7949fa06a425
+          name: 'CPU utilization'
+          type: DEPENDENT
+          key: hikvision_cam.cpu.util
+          value_type: FLOAT
+          units: '%'
+          description: 'CPU utilization in %'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceStatus.CPUList.CPU.cpuUtilization
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: hikvision_cam.get_status
+          tags:
+            - tag: Hardware
+              value: cpu
           triggers:
-            - uuid: cf88311877314daba934f9087ba4eaf9
-              expression: 'last(/Hikvision By SNMP and API V2/sysUpTime)<10'
+            - uuid: 8ad6605536d94f4faf82dfd3311446d8
+              expression: 'min(/Hikvision By SNMP and API V3/hikvision_cam.cpu.util,5m)>{$CPU.UTIL.CRIT}'
+              name: 'Hikvision: High CPU utilization'
+              event_name: 'Hikvision: High CPU utilization (over {$CPU.UTIL.CRIT}% for 5m)'
+              opdata: 'Current utilization: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'The CPU utilization is too high. The system might be slow to respond.'
+              tags:
+                - tag: scope
+                  value: performance
+        - uuid: 7a4b95362a8e41358ed1584fe078a55a
+          name: 'Current device time'
+          type: DEPENDENT
+          key: hikvision_cam.current_device_time
+          value_type: CHAR
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceStatus.currentDeviceTime
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision_cam.get_status
+          tags:
+            - tag: Device
+              value: time
+        - uuid: ff7701d9f0b44cafa9646a6f41de4cca
+          name: 'Device description'
+          type: DEPENDENT
+          key: hikvision_cam.device_description
+          value_type: TEXT
+          inventory_link: NOTES
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.deviceDescription
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 7b508fde09ff44bd9d6e9e27e5613fc6
+          name: 'Device ID'
+          type: DEPENDENT
+          key: hikvision_cam.device_id
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.deviceID
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 1252d483e1694a95bc8c9654d959e9c4
+          name: 'Device location'
+          type: DEPENDENT
+          key: hikvision_cam.device_location
+          value_type: TEXT
+          inventory_link: LOCATION
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.deviceLocation
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 7d0213c406e8437a86c1172eb3eed4f4
+          name: 'Device name'
+          type: DEPENDENT
+          key: hikvision_cam.device_name
+          value_type: TEXT
+          inventory_link: NAME
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.deviceName
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 8295beab6792457d8b45ba107b7a675f
+          name: 'Device type'
+          type: DEPENDENT
+          key: hikvision_cam.device_type
+          value_type: TEXT
+          inventory_link: TYPE
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.deviceType
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: ddf3f08dc70b4fef97bdb9df50a9e9a7
+          name: 'Encoder released date'
+          type: DEPENDENT
+          key: hikvision_cam.encoder_released_date
+          value_type: TEXT
+          inventory_link: SOFTWARE_APP_D
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.encoderReleasedDate
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 90e37977b4a6486aa2d99c145cf24774
+          name: 'Encoder version'
+          type: DEPENDENT
+          key: hikvision_cam.encoder_version
+          value_type: TEXT
+          inventory_link: SOFTWARE_APP_C
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.encoderVersion
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 5efd8b8739e447a5a659d00977ebf590
+          name: 'Firmware released date'
+          type: DEPENDENT
+          key: hikvision_cam.firmware_released_date
+          value_type: TEXT
+          inventory_link: SOFTWARE_APP_B
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.firmwareReleasedDate
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 1741c6bcf1234bd3b3cdbe69941f4804
+          name: 'Firmware version'
+          type: DEPENDENT
+          key: hikvision_cam.firmware_version
+          value_type: TEXT
+          inventory_link: SOFTWARE_APP_A
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.firmwareVersion
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+          triggers:
+            - uuid: 6c79f0f87c0642c796a2e6c1d9f67019
+              expression: 'last(/Hikvision By SNMP and API V3/hikvision_cam.firmware_version,#1)<>last(/Hikvision By SNMP and API V3/hikvision_cam.firmware_version,#2) and length(last(/Hikvision By SNMP and API V3/hikvision_cam.firmware_version))>0'
+              name: 'Hikvision: Version has changed'
+              event_name: 'Hikvision: Version has changed (new version: {ITEM.VALUE})'
+              priority: INFO
+              description: 'Hikvision camera version has changed. Acknowledge to close the problem manually.PI V2'
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: notice
+        - uuid: 1e89f837dc0e436ea74f40f726427710
+          name: 'Get device info: Login status'
+          type: DEPENDENT
+          key: hikvision_cam.get_info.login_status
+          valuemap:
+            name: 'Login status'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  var data = JSON.parse(value);
+                  
+                  if ("html" in data){
+                  	if (data.html.head.title === "Document Error: Unauthorized")
+                  		{return 1}
+                  	else if (data.html.head.title === "Connection error")
+                  		{return 2}
+                  }
+                  return 0;
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 05bd7cd12afd44ebb9c7b8d62b4f74dc
+          name: 'Get system status'
+          type: HTTP_AGENT
+          key: hikvision_cam.get_status
+          value_type: TEXT
+          authtype: DIGEST
+          username: '{$HIKVISION.API.USER}'
+          password: '{$HIKVISION.API.PASSWORD}'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '{"html":{"head":{"title":"Connection error"}}}'
+            - type: XML_TO_JSON
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '{"html":{"head":{"title":"Connection error"}}}'
+          url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/System/status'
+          tags:
+            - tag: component
+              value: raw
+        - uuid: b4c46f16be474514bd9dc141317fb05f
+          name: 'Hardware version'
+          type: DEPENDENT
+          key: hikvision_cam.hardware_version
+          value_type: TEXT
+          inventory_link: SOFTWARE
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.hardwareVersion
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 3ec2a3c0764941edbd612a8b6418af79
+          name: MACaddress
+          type: DEPENDENT
+          key: hikvision_cam.mac_address
+          value_type: TEXT
+          inventory_link: MACADDRESS_A
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.macAddress
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: Network
+            - tag: Network
+              value: MAC
+        - uuid: 057ae2de5f24483aa4338d003dabe39b
+          name: 'Memory Free'
+          type: DEPENDENT
+          key: hikvision_cam.memory.available
+          value_type: FLOAT
+          trends: '0'
+          units: Mbyte
+          description: 'Memory available'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceStatus.MemoryList.Memory.memoryAvailable
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+            - type: TRIM
+              parameters:
+                - \n
+          master_item:
+            key: hikvision_cam.get_status
+          tags:
+            - tag: Hardware
+              value: memory
+        - uuid: 157c34aab11f4bbab672500c722a4a2c
+          name: 'Memory utilization'
+          type: DEPENDENT
+          key: hikvision_cam.memory.usage
+          value_type: FLOAT
+          trends: '0'
+          units: Mbyte
+          description: 'Memory utilization in %'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceStatus.MemoryList.Memory.memoryUsage
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+            - type: TRIM
+              parameters:
+                - \n
+          master_item:
+            key: hikvision_cam.get_status
+          tags:
+            - tag: Hardware
+              value: memory
+          triggers:
+            - uuid: dc867163c4d2465ab1d6566c1a889a0d
+              expression: 'min(/Hikvision By SNMP and API V3/hikvision_cam.memory.usage,5m)>{$MEMORY.UTIL.MAX}'
+              name: 'Hikvision: High memory utilization'
+              event_name: 'Hikvision: High memory utilization (>{$MEMORY.UTIL.MAX}% for 5m)'
+              priority: AVERAGE
+              description: 'The system is running out of free memory.'
+              tags:
+                - tag: scope
+                  value: performance
+        - uuid: 8b4bc97a7b5b4439bbaa5890b48f587a
+          name: Model
+          type: DEPENDENT
+          key: hikvision_cam.model
+          value_type: TEXT
+          inventory_link: MODEL
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.model
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: Model
+        - uuid: 12643ff524ef4c94a7695d1f443d783b
+          name: 'Serial number'
+          type: DEPENDENT
+          key: hikvision_cam.serial_number
+          value_type: TEXT
+          inventory_link: SERIALNO_A
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.serialNumber
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+          triggers:
+            - uuid: 3e5366f030ff4a8ba4278fc7e636b65b
+              expression: 'last(/Hikvision By SNMP and API V3/hikvision_cam.serial_number,#1)<>last(/Hikvision By SNMP and API V3/hikvision_cam.serial_number,#2) and length(last(/Hikvision By SNMP and API V3/hikvision_cam.serial_number))>0'
+              name: 'Hikvision: Camera has been replaced'
+              event_name: 'Hikvision: Camera has been replaced (new serial number received)'
+              priority: INFO
+              description: 'Camera serial number has changed. Acknowledge to close the problem manually.'
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: notice
+        - uuid: d2fc882ea80a44a1b37418f0bcc17370
+          name: 'Supported beep'
+          type: DEPENDENT
+          key: hikvision_cam.support_beep
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.supportBeep
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 8a560534d149445088198087440609b0
+          name: 'Supported video loss'
+          type: DEPENDENT
+          key: hikvision_cam.support_video_loss
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.supportVideoLoss
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: de8abef7753f433d8dcbd46126e6bb8f
+          name: 'System contact'
+          type: DEPENDENT
+          key: hikvision_cam.system_contact
+          inventory_link: CONTACT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.systemContact
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 2879a76a172a433ebf9f29a22c4191c1
+          name: 'Telecontrol ID'
+          type: DEPENDENT
+          key: hikvision_cam.telecontrol_id
+          value_type: TEXT
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceInfo.telecontrolID
+              error_handler: DISCARD_VALUE
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 24h
+          master_item:
+            key: hikvision.deviceinfo.raw
+          tags:
+            - tag: Device
+              value: info
+        - uuid: 48e0f20efa3e48af9c9aeb6d49669279
+          name: Uptime
+          type: DEPENDENT
+          key: hikvision_cam.uptime
+          units: uptime
+          description: 'The system uptime expressed in the following format: "N days, hh:mm:ss".'
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.DeviceStatus.deviceUpTime
+              error_handler: DISCARD_VALUE
+          master_item:
+            key: hikvision_cam.get_status
+          tags:
+            - tag: Device
+              value: UpTime
+          triggers:
+            - uuid: d9163c5335c04f5297c142d726e7ef95
+              expression: 'last(/Hikvision By SNMP and API V3/hikvision_cam.uptime)<10m'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision_cam.uptime)>10m'
               name: 'Hikvision: NVR has been restarted'
               event_name: 'Hikvision: NVR has been restarted (uptime < 10m)'
               priority: INFO
+              description: 'Uptime is less than 10 minutes.'
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: notice
       discovery_rules:
         - uuid: e1469bf9db314219b89322379bb7521b
           name: 'Camera Channel Discovery'
@@ -351,8 +725,10 @@ zabbix_export:
               master_item:
                 key: hikvision.channels.raw
               tags:
-                - tag: camera
-                  value: 'IP Address'
+                - tag: Camera
+                  value: ip
+                - tag: Camera
+                  value: '{#CHANNEL.ID}'
             - uuid: 43fd8be3c455461ca3bfc9987c81244f
               name: 'Channel [{#CHANNEL.ID}]: Name'
               type: DEPENDENT
@@ -369,8 +745,10 @@ zabbix_export:
               master_item:
                 key: hikvision.channels.raw
               tags:
-                - tag: camera
-                  value: Name
+                - tag: Camera
+                  value: name
+                - tag: Camera
+                  value: '{#CHANNEL.ID}'
             - uuid: 08b5add72bd744b997e06cc1fa7519f7
               name: 'Channel [{#CHANNEL.ID}] {#CHANNEL.NAME} ({#CHANNEL.IP}): Online status'
               type: DEPENDENT
@@ -390,25 +768,22 @@ zabbix_export:
                     - 'false'
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 5m
+                    - 10m
               master_item:
                 key: Getchannelsstatus
               tags:
-                - tag: camera
-                  value: 'Status Cam'
+                - tag: Camera
+                  value: status
+                - tag: Camera
+                  value: '{#CHANNEL.ID}'
               trigger_prototypes:
                 - uuid: f97af3f9095b49e9b817f92fca47779e
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.channel.online[{#CHANNEL.ID}])="false"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.channel.online[{#CHANNEL.ID}])="false"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.channel.online[{#CHANNEL.ID}])="true"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.channel.online[{#CHANNEL.ID}])="true"'
                   name: 'Channel [{#CHANNEL.ID}] {#CHANNEL.NAME} ({#CHANNEL.IP}): OFFLINE on {HOST.NAME}'
                   priority: HIGH
                   description: 'Камера {#CHANNEL.NAME} (IP: {#CHANNEL.IP}) на канале {#CHANNEL.ID} недоступна'
-                  dependencies:
-                    - name: 'Device Status is NOT Healthy'
-                      expression: 'last(/Hikvision By SNMP and API V2/hikDeviceStatus)<>1'
-                    - name: 'Hikvision: NVR has been restarted'
-                      expression: 'last(/Hikvision By SNMP and API V2/sysUpTime)<10'
             - uuid: ccefc85e15fe42e0aed274877d78b867
               name: 'Camera [{#CHANNEL.ID}] {#CHANNEL.NAME} ({#CHANNEL.IP}): Retention (Days)'
               type: HTTP_AGENT
@@ -438,6 +813,9 @@ zabbix_export:
                       var days = diffMs / (1000 * 60 * 60 * 24);
                       
                       return days.toFixed(2);
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/search'
               posts: |
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -461,14 +839,17 @@ zabbix_export:
                   value: application/xml
               request_method: POST
               tags:
+                - tag: Camera
+                  value: '{#CHANNEL.ID}'
                 - tag: Channel
                   value: Retention
               trigger_prototypes:
                 - uuid: 800fdd51a10f453eb0b73a1fb738d390
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.channel.retention[{#CHANNEL.ID}]) < {$RETENTION_MIN_DAYS} and last(/Hikvision By SNMP and API V2/hikvision.channel.retention[{#CHANNEL.ID}]) > -1'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.channel.retention[{#CHANNEL.ID}]) < {$RETENTION_MIN_DAYS} and last(/Hikvision By SNMP and API V3/hikvision.channel.retention[{#CHANNEL.ID}]) > -1'
                   name: 'Camera [{#CHANNEL.ID}] {#CHANNEL.NAME} ({#CHANNEL.IP}): Retention < {$RETENTION_DAYS} days'
                   event_name: 'Less than {$RETENTION_DAYS} days of retention ({ITEM.VALUE}): Camera [{#CHANNEL.ID}] {#CHANNEL.NAME}'
                   priority: WARNING
+                  manual_close: 'YES'
           master_item:
             key: hikvision.channels.raw
           preprocessing:
@@ -523,17 +904,18 @@ zabbix_export:
                     - '1048576'
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 24h
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: used
               trigger_prototypes:
                 - uuid: 689425de6bb048b2a1a6572b56ef9573
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])<>0'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])<>0'
                   name: 'Disk {#SNMPINDEX}: Abnormal status on {HOST.NAME}'
                   priority: HIGH
+                  manual_close: 'YES'
                 - uuid: bb8017cc43fd4d538cfb9dc49f99ff21
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])<"100%"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])<"100%"'
                   recovery_mode: NONE
                   name: 'Disk {#SNMPINDEX}: Free Space 0%'
                   priority: INFO
@@ -543,9 +925,9 @@ zabbix_export:
                     - tag: Disk
                       value: 'Free Space'
                 - uuid: 14e8cf60796143b98ff9777dfbf9b398
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])<"60%"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])<"60%"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])>"60%"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])>"60%"'
                   name: 'Disk {#SNMPINDEX}: Free Space 40%'
                   priority: INFO
                   description: 'индикация о записи архива на диск, чтобы понимать что информация пишет и косвенно можно понять глубину архива.'
@@ -553,9 +935,9 @@ zabbix_export:
                     - tag: Disk
                       value: 'Free Space'
                 - uuid: 6c6de40baeba4174b3ec8abb0f91c352
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])<"40%"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])<"40%"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])>"40%"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])>"40%"'
                   name: 'Disk {#SNMPINDEX}: Free Space 60%'
                   priority: INFO
                   description: 'индикация о записи архива на диск, чтобы понимать что информация пишет и косвенно можно понять глубину архива.'
@@ -563,9 +945,9 @@ zabbix_export:
                     - tag: Disk
                       value: 'Free Space'
                 - uuid: 23ad0f6fdb9d4d3c9617c7b4fc2c08ce
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])<"20%"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])<"20%"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.disk.free[{#SNMPINDEX}])>"20%"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.disk.free[{#SNMPINDEX}])>"20%"'
                   name: 'Disk {#SNMPINDEX}: Free Space 80%'
                   priority: INFO
                   description: 'индикация о записи архива на диск, чтобы понимать что информация пишет и косвенно можно понять глубину архива.'
@@ -585,9 +967,12 @@ zabbix_export:
                 - type: MULTIPLIER
                   parameters:
                     - '1048576'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: size
             - uuid: 0b95b1df47484c1b8bf7c3331c9ab44d
               name: 'Disk {#SNMPINDEX}: Status'
               type: SNMP_AGENT
@@ -604,8 +989,8 @@ zabbix_export:
                     - 'Normal (0)'
                     - '0'
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: status
             - uuid: a23e4a78911b49dda4dea819e81c5606
               name: 'Disk {#SNMPINDEX}: Used %'
               type: CALCULATED
@@ -614,8 +999,8 @@ zabbix_export:
               units: '%'
               params: '(last(//hikvision.disk.size[{#SNMPINDEX}]) - last(//hikvision.disk.free[{#SNMPINDEX}])) / last(//hikvision.disk.size[{#SNMPINDEX}]) * 100'
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: used
         - uuid: d3d1e79c653f48de90d2301f7fe00f8a
           name: 'Hikvision HDD Discovery Info'
           type: DEPENDENT
@@ -630,11 +1015,14 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.hddList.hdd[?(@.id==''{#HDD_ID}'')].id.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               master_item:
                 key: Hik.Get.Storage
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: ID
             - uuid: cb12e9912072460db9953b51992b7221
               name: 'HDD [{#HDD_NAME}] Name'
               type: DEPENDENT
@@ -644,11 +1032,14 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.hddList.hdd[?(@.id==''{#HDD_ID}'')].hddName.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               master_item:
                 key: Hik.Get.Storage
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: name
             - uuid: b9cb75cf113e43d2a0c6efe2acb8bd21
               name: 'HDD [{#HDD_NAME}] Status'
               type: DEPENDENT
@@ -658,16 +1049,19 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.hddList.hdd[?(@.id==''{#HDD_ID}'')].status.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               master_item:
                 key: Hik.Get.Storage
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: status
               trigger_prototypes:
                 - uuid: 5533a553fa5f403b9bc728ea1e9d4d2f
-                  expression: 'last(/Hikvision By SNMP and API V2/hdd.status.[{#HDD_NAME}])<>"ok"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hdd.status.[{#HDD_NAME}])<>"ok"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hdd.status.[{#HDD_NAME}])="ok"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hdd.status.[{#HDD_NAME}])="ok"'
                   name: 'HDD [{#HDD_NAME}] status is not OK'
                   priority: HIGH
             - uuid: e3735097f02e4ac997cbc2cd195ee32c
@@ -679,11 +1073,14 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.hddList.hdd[?(@.id==''{#HDD_ID}'')].hddType.first()'
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 24h
               master_item:
                 key: Hik.Get.Storage
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: type
             - uuid: 318b2444de4647bd883b7041d24a7c4c
               name: 'HDD [{#HDD_NAME}] Power On Days'
               type: DEPENDENT
@@ -740,13 +1137,13 @@ zabbix_export:
               master_item:
                 key: 'hikvision.hdd.smart.raw[{#HDD_ID}]'
               tags:
-                - tag: Application
+                - tag: Disk
                   value: Storage
               trigger_prototypes:
                 - uuid: b6b19fdbe4a24537b1c5af44c8d8509c
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.powerondays[{#HDD_ID}])<10'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.powerondays[{#HDD_ID}])<10'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.powerondays[{#HDD_ID}])>=10'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.powerondays[{#HDD_ID}])>=10'
                   name: 'Storage [{#HDD_NAME}] Uptime disk'
                   event_name: 'Storage [{#HDD_NAME}] New hdd (Uptime disk< 10d)'
                   priority: INFO
@@ -763,13 +1160,13 @@ zabbix_export:
               master_item:
                 key: 'hikvision.hdd.smart.raw[{#HDD_ID}]'
               tags:
-                - tag: Application
+                - tag: Disk
                   value: Storage
               trigger_prototypes:
                 - uuid: d99175d7aa474efc8c515519414772f1
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.selfevalstatus[{#HDD_ID}])="Fail"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.selfevalstatus[{#HDD_ID}])="Fail"'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.selfevalstatus[{#HDD_ID}])="ok"'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.selfevalstatus[{#HDD_ID}])="ok"'
                   name: 'HDD SMARTTest [{#HDD_NAME}] status is not OK'
                   priority: HIGH
             - uuid: d188317fab6b4003a8702904bba9ec8e
@@ -785,7 +1182,7 @@ zabbix_export:
               master_item:
                 key: 'hikvision.hdd.smart.raw[{#HDD_ID}]'
               tags:
-                - tag: Application
+                - tag: Disk
                   value: Storage
             - uuid: 54227656a2a8446799670586f46c4634
               name: 'HDD [{#HDD_NAME}] SMART Raw Data'
@@ -816,8 +1213,8 @@ zabbix_export:
                       return JSON.stringify(result);
               url: '{$HIKVISION.API.SCHEME}://{HOST.CONN}:{$HIKVISION.API.PORT}/ISAPI/ContentMgmt/Storage/hdd/{#HDD_ID}/SMARTTest/status'
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: smart
             - uuid: a5b1e7e053d146f0a0eeac9769b842c4
               name: 'HDD [{#HDD_NAME}] Temperature'
               type: DEPENDENT
@@ -832,13 +1229,13 @@ zabbix_export:
               master_item:
                 key: 'hikvision.hdd.smart.raw[{#HDD_ID}]'
               tags:
-                - tag: Application
-                  value: Storage
+                - tag: Disk
+                  value: temterature
               trigger_prototypes:
                 - uuid: ea4d0affc6ff4c7cb83ca423f01a882c
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.temperature[{#HDD_ID}])>50'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.temperature[{#HDD_ID}])>50'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: 'last(/Hikvision By SNMP and API V2/hikvision.hdd.temperature[{#HDD_ID}])=38'
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.hdd.temperature[{#HDD_ID}])=38'
                   name: 'HDD [{#HDD_NAME}] temprature > 50C'
                   priority: AVERAGE
           graph_prototypes:
@@ -849,7 +1246,7 @@ zabbix_export:
                 - color: 199C0D
                   calc_fnc: ALL
                   item:
-                    host: 'Hikvision By SNMP and API V2'
+                    host: 'Hikvision By SNMP and API V3'
                     key: 'hikvision.hdd.temperature[{#HDD_ID}]'
           master_item:
             key: Hik.Get.Storage
@@ -887,6 +1284,7 @@ zabbix_export:
               type: DEPENDENT
               key: 'hikvision.stream.bitrate[{#STREAM.ID}]'
               trends: '0'
+              status: DISABLED
               preprocessing:
                 - type: XML_TO_JSON
                 - type: JAVASCRIPT
@@ -923,30 +1321,36 @@ zabbix_export:
                       return '0';
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 3h
               master_item:
                 key: hikvision.streaming.raw
               tags:
-                - tag: camera
+                - tag: Camera
                   value: Bitrate
               trigger_prototypes:
                 - uuid: 5907d7a7cc534252accdd6716bcdbc85
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.stream.bitrate[{#STREAM.ID}])<1080 and "{#STREAM.TYPE}"="mainstream"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.bitrate[{#STREAM.ID}])<1080 and "{#STREAM.TYPE}"="mainstream"'
                   name: 'Camera [{#CHANNEL.NUM}] mainstream: bitrate is not 1080 Kbps (currently {ITEM.LASTVALUE})'
                   event_name: 'Битрейт основного потока камеры {#CHANNEL.NUM} равен {ITEM.LASTVALUE} вместо 1080 Kbps'
-                  priority: HIGH
+                  opdata: '{ITEM.LASTVALUE}'
+                  priority: WARNING
                   description: 'Битрейт основного потока камеры {#CHANNEL.NUM} равен {ITEM.LASTVALUE} вместо 1080 Kbps'
                 - uuid: dc971efffb3a48b185252b17868147db
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.stream.bitrate[{#STREAM.ID}])<>750 and "{#STREAM.TYPE}"="substream"'
-                  name: 'Camera [{#CHANNEL.NUM}] substream: bitrate is not 750 Kbps (currently {ITEM.LASTVALUE})'
-                  event_name: 'Битрейт дополнительного потока камеры {#CHANNEL.NUM} равен {ITEM.LASTVALUE} вместо 750 Kbps'
-                  priority: HIGH
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.bitrate[{#STREAM.ID}])<>512 and "{#STREAM.TYPE}"="substream"'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.bitrate[{#STREAM.ID}])=512 and "{#STREAM.TYPE}"="substream"'
+                  name: 'Camera [{#CHANNEL.NUM}] substream: bitrate is not 512Kbps (currently {ITEM.LASTVALUE})'
+                  event_name: 'Битрейт дополнительного потока камеры {#CHANNEL.NUM} равен {ITEM.LASTVALUE} вместо 512Kbps'
+                  opdata: '{ITEM.LASTVALUE}'
+                  priority: WARNING
                   description: 'Битрейт дополнительного потока камеры {#CHANNEL.NUM} равен {ITEM.LASTVALUE} вместо 512 Kbps'
+                  manual_close: 'YES'
             - uuid: 32bc83bf330a4651967010ce5a69cf41
               name: 'Camera [{#CHANNEL.NUM}] {#STREAM.TYPE}: Video Codec'
               type: DEPENDENT
               key: 'hikvision.stream.codec[{#STREAM.ID}]'
               value_type: CHAR
+              status: DISABLED
               preprocessing:
                 - type: XML_TO_JSON
                 - type: JAVASCRIPT
@@ -969,31 +1373,35 @@ zabbix_export:
                       return 'N/A';
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 3h
               master_item:
                 key: hikvision.streaming.raw
               tags:
-                - tag: camera
-                  value: Codec
+                - tag: Camera
+                  value: 'Video Codec'
               trigger_prototypes:
                 - uuid: ec84412cbc8740cf883ad7b5847c4a0b
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.stream.codec[{#STREAM.ID}])<>"H.265" and "{#STREAM.TYPE}"="mainstream"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.codec[{#STREAM.ID}])<>"H.265" and "{#STREAM.TYPE}"="mainstream"'
                   name: 'Camera [{#CHANNEL.NUM}] mainstream: codec is not H.265 (currently {ITEM.LASTVALUE})'
                   event_name: 'Основной поток камеры {#CHANNEL.NUM} использует кодек {ITEM.LASTVALUE} вместо H.265'
-                  priority: HIGH
+                  opdata: '{ITEM.LASTVALUE}'
+                  priority: WARNING
                   description: 'Основной поток камеры {#CHANNEL.NUM} использует кодек {ITEM.LASTVALUE} вместо H.265'
                 - uuid: 2b2437847d8a45f59e9f41a29a007b55
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.stream.codec[{#STREAM.ID}])<>"H.264" and "{#STREAM.TYPE}"="substream"'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.codec[{#STREAM.ID}])<>"H.264" and "{#STREAM.TYPE}"="substream"'
                   name: 'Camera [{#CHANNEL.NUM}] substream: codec is not H.264 (currently {ITEM.LASTVALUE})'
                   event_name: 'Дополнительный поток камеры {#CHANNEL.NUM} использует кодек {ITEM.LASTVALUE} вместо H.264'
-                  priority: HIGH
+                  opdata: '{ITEM.LASTVALUE}'
+                  priority: WARNING
                   description: 'Дополнительный поток камеры {#CHANNEL.NUM} использует кодек {ITEM.LASTVALUE} вместо H.264'
+                  manual_close: 'YES'
             - uuid: cabc1fe25b224ac3a8b220e8b367d4dc
               name: 'Camera [{#CHANNEL.NUM}] {#STREAM.TYPE}: Frame Rate'
               type: DEPENDENT
               key: 'hikvision.stream.framerate[{#STREAM.ID}]'
               value_type: FLOAT
               trends: '0'
+              status: DISABLED
               preprocessing:
                 - type: XML_TO_JSON
                 - type: JAVASCRIPT
@@ -1017,22 +1425,27 @@ zabbix_export:
                       return '0';
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 3h
               master_item:
                 key: hikvision.streaming.raw
               tags:
-                - tag: camera
+                - tag: Camera
                   value: 'Frame Rate'
               trigger_prototypes:
                 - uuid: 50b63800150f4660a100add89c87c78e
-                  expression: 'last(/Hikvision By SNMP and API V2/hikvision.stream.framerate[{#STREAM.ID}])<{$HIKVISION.MIN.FPS}'
+                  expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.framerate[{#STREAM.ID}])<{$HIKVISION.MIN.FPS}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'last(/Hikvision By SNMP and API V3/hikvision.stream.framerate[{#STREAM.ID}])>={$HIKVISION.MIN.FPS}'
                   name: 'Camera [{#CHANNEL.NUM}] {#STREAM.TYPE}: frame rate below {$HIKVISION.MIN.FPS} fps ({ITEM.LASTVALUE})'
-                  priority: HIGH
+                  opdata: '{ITEM.LASTVALUE}'
+                  priority: WARNING
+                  manual_close: 'YES'
             - uuid: e61f632c7cb346e7ad3cb57ce50656f4
               name: 'Camera [{#CHANNEL.NUM}] {#STREAM.TYPE}: Quality Control Type'
               type: DEPENDENT
               key: 'hikvision.stream.qctype[{#STREAM.ID}]'
               value_type: CHAR
+              status: DISABLED
               preprocessing:
                 - type: XML_TO_JSON
                 - type: JAVASCRIPT
@@ -1055,17 +1468,18 @@ zabbix_export:
                       return 'N/A';
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 3h
               master_item:
                 key: hikvision.streaming.raw
               tags:
-                - tag: camera
+                - tag: Camera
                   value: 'Quality Control Type'
             - uuid: b8d5c5ab61c346e3ad858b7b88953348
               name: 'Camera [{#CHANNEL.NUM}] {#STREAM.TYPE}: Resolution'
               type: DEPENDENT
               key: 'hikvision.stream.resolution[{#STREAM.ID}]'
               value_type: CHAR
+              status: DISABLED
               preprocessing:
                 - type: XML_TO_JSON
                 - type: JAVASCRIPT
@@ -1088,11 +1502,11 @@ zabbix_export:
                       return 'N/A';
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1h
+                    - 3h
               master_item:
                 key: hikvision.streaming.raw
               tags:
-                - tag: camera
+                - tag: Camera
                   value: Resolution
           master_item:
             key: hikvision.streaming.raw
@@ -1151,9 +1565,11 @@ zabbix_export:
         - macro: '{$HIKVISION.MIN.FPS}'
           value: '20'
         - macro: '{$RETENTION_DAYS}'
-          value: '30'
+          value: '14'
+          description: '30'
         - macro: '{$RETENTION_MIN_DAYS}'
-          value: '20'
+          value: '7'
+          description: '20'
       dashboards:
         - uuid: b4971ee9d270464bb5e33298b25d6a0e
           name: 'NVR {#HOST.NAME}'
@@ -1163,12 +1579,6 @@ zabbix_export:
                 - type: item
                   width: '17'
                   height: '3'
-                  fields:
-                    - type: ITEM
-                      name: itemid.0
-                      value:
-                        host: 'Hikvision By SNMP and API V2'
-                        key: sysUpTime
                 - type: svggraph
                   'y': '3'
                   width: '35'
@@ -1213,12 +1623,6 @@ zabbix_export:
                   x: '35'
                   width: '12'
                   height: '3'
-                  fields:
-                    - type: ITEM
-                      name: itemid.0
-                      value:
-                        host: 'Hikvision By SNMP and API V2'
-                        key: hikMemoryCapability
                 - type: svggraph
                   x: '35'
                   'y': '3'
@@ -1241,22 +1645,10 @@ zabbix_export:
                   x: '47'
                   width: '12'
                   height: '3'
-                  fields:
-                    - type: ITEM
-                      name: itemid.0
-                      value:
-                        host: 'Hikvision By SNMP and API V2'
-                        key: hikCPUFreq
                 - type: item
                   x: '59'
                   width: '12'
                   height: '3'
-                  fields:
-                    - type: ITEM
-                      name: itemid.0
-                      value:
-                        host: 'Hikvision By SNMP and API V2'
-                        key: hikDiskNum
       valuemaps:
         - uuid: ddad051ed08a47a59e2e4506edfc7e1e
           name: 'Disk info'
@@ -1272,3 +1664,27 @@ zabbix_export:
               newvalue: Online
             - value: '<online>false</online>'
               newvalue: Offline
+        - uuid: 26bf85a8bc8248d1b38360ba599be6f4
+          name: 'Login status'
+          mappings:
+            - value: '0'
+              newvalue: OK
+            - value: '1'
+              newvalue: Unauthorized
+            - value: '2'
+              newvalue: 'Connection error'
+  graphs:
+    - uuid: 3a914926e3684bbdb307ca2288b6bd3b
+      name: 'Memory Used and Free by Total'
+      graph_items:
+        - color: 00FF00
+          calc_fnc: ALL
+          item:
+            host: 'Hikvision By SNMP and API V3'
+            key: hikvision_cam.memory.available
+        - sortorder: '1'
+          drawtype: FILLED_REGION
+          color: FFF59D
+          item:
+            host: 'Hikvision By SNMP and API V3'
+            key: hikvision_cam.memory.usage
