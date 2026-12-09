@@ -1555,13 +1555,13 @@ zabbix_export:
                   return JSON.stringify(result);
       macros:
         - macro: '{$HIKVISION.API.PASSWORD}'
-          value: h3pQ973W-v
+          value: 
         - macro: '{$HIKVISION.API.PORT}'
           value: '80'
         - macro: '{$HIKVISION.API.SCHEME}'
           value: http
         - macro: '{$HIKVISION.API.USER}'
-          value: zbx
+          value: 
         - macro: '{$HIKVISION.MIN.FPS}'
           value: '20'
         - macro: '{$RETENTION_DAYS}'
